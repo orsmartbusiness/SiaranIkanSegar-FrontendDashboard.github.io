@@ -493,7 +493,7 @@ Stok cepat habis! *Balas MAU + jumlah kg* sekarang untuk booking sebelum kedulua
         isi_pesan: buildWaMessage(),
         target_kategori: document.getElementById('targetCategory').value,
         jadwal_kirim: sendImmediately ? new Date().toISOString() : new Date(document.getElementById('scheduleTime').value).toISOString(),
-        status: sendImmediately ? 'sent' : 'scheduled',
+        status: sendImmediately ? 'scheduled',
         created_at: new Date().toISOString()
       };
 
