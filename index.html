@@ -35,10 +35,10 @@
       font-family: 'Inter', sans-serif;
       background-color: #102D50;
       background-image:
-        linear-gradient(180deg, rgba(16, 45, 80, 0.78) 0%, rgba(9, 27, 49, 0.88) 100%),
-        url('./bg-ppi-hamadi.jpg');
+        linear-gradient(180deg, rgba(16, 45, 80, 0.45) 0%, rgba(9, 27, 49, 0.65) 100%),
+        url('./bg-ppi-hamadi.png');
       background-size: cover;
-      background-position: center;
+      background-position: center top;
       background-attachment: fixed;
       background-repeat: no-repeat;
     }
@@ -50,6 +50,16 @@
   </style>
 </head>
 <body class="text-slate-800 min-h-screen pb-24">
+
+  <!-- Toast Notifikasi -->
+  <div id="toast" class="hidden fixed top-4 left-1/2 -translate-x-1/2 z-50"></div>
+
+  <!-- Header Sticky -->
+  <header class="sticky top-0 z-30 bg-navy-900/75 backdrop-blur-md border-b border-white/10 text-white">
+    <div class="max-w-lg mx-auto px-4 py-3 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-amberbrand-500/20 border border-amberbrand-500/40 flex items-center justify-center text-lg shrink-0">
+          🐟
         </div>
         <div class="truncate">
           <h1 class="text-sm sm:text-base font-extrabold leading-tight truncate">Siaran Ikan Segar</h1>
@@ -249,6 +259,7 @@
     </section>
 
   </main>
+
   <script>
     // ========================================================================
     // KONFIGURASI SUPABASE (Isi jika sudah siap terhubung ke cloud)
