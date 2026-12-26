@@ -1,3 +1,18 @@
+ on:
+push:
+branches:
+
+main
+paths:
+
+"supabase/functions/"
+workflow_dispatch: # Memungkinkan Anda menjalankan deploy manual lewat tab Actions di GitHub
+
+jobs:
+deploy:
+runs-on: ubuntu-latest
+
+steps:
   - name: Checkout Repository
     uses: actions/checkout@v4
 
@@ -12,4 +27,3 @@
       PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
     run: |
       supabase functions deploy send-broadcast --project-ref "$PROJECT_REF" --no-verify-jwt
-
