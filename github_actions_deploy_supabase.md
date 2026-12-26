@@ -13,10 +13,12 @@ name: Deploy Supabase Functions
 on:
 push:
 branches:
-- main
-paths:
-- "supabase/functions/"
-workflow_dispatch: # Memungkinkan Anda menjalankan deploy manual lewat tab Actions di GitHub
+
+* main
+  paths:
+
+* "supabase/functions/"
+  workflow_dispatch: # Memungkinkan Anda menjalankan deploy manual lewat tab Actions di GitHub
 
 jobs:
 deploy:
@@ -38,5 +40,6 @@ steps:
       PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
     run: |
       supabase functions deploy send-broadcast --project-ref "$PROJECT_REF" --no-verify-jwt
+
 
 ```
