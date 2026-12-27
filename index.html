@@ -130,15 +130,18 @@
     </section>
 
     <!-- Navigasi Tab -->
-    <nav class="grid grid-cols-3 bg-slate-200/80 p-1 rounded-2xl gap-1">
-      <button data-tab="compose" class="tab-btn bg-navy-800 text-white text-xs font-bold py-2.5 rounded-xl transition">
-        📣 Siaran Baru
+    <nav class="grid grid-cols-4 bg-slate-200/80 p-1 rounded-2xl gap-1">
+      <button data-tab="compose" class="tab-btn bg-navy-800 text-white text-[11px] font-bold py-2.5 rounded-xl transition">
+        📣 Siaran
       </button>
-      <button data-tab="history" class="tab-btn text-slate-600 text-xs font-bold py-2.5 rounded-xl transition">
+      <button data-tab="history" class="tab-btn text-slate-600 text-[11px] font-bold py-2.5 rounded-xl transition">
         🕒 Jadwal
       </button>
-      <button data-tab="resellers" class="tab-btn text-slate-600 text-xs font-bold py-2.5 rounded-xl transition">
+      <button data-tab="resellers" class="tab-btn text-slate-600 text-[11px] font-bold py-2.5 rounded-xl transition">
         👥 Reseller
+      </button>
+      <button data-tab="settings" class="tab-btn text-slate-600 text-[11px] font-bold py-2.5 rounded-xl transition">
+        ⚙️ WA
       </button>
     </nav>
 
@@ -258,6 +261,27 @@
       <div id="resellerList" class="space-y-2.5"></div>
     </section>
 
+    <!-- TAB 4: PENGATURAN TOKEN WA FONNTE (MULTI-PEDAGANG / SAAS) -->
+    <section id="tab-settings" class="tab-panel hidden space-y-4">
+      <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3">
+        <div>
+          <h2 class="text-sm font-bold text-navy-800">Pengaturan WhatsApp Gateway (Fonnte)</h2>
+          <p class="text-xs text-slate-500 mt-0.5">Tempel Token API dari menu <b>Device</b> di dashboard Fonnte Anda agar siaran terkirim menggunakan nomor WA toko Anda sendiri.</p>
+        </div>
+        <form id="settingsForm" class="space-y-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Token API Fonnte</label>
+            <input id="waTokenInput" type="password" placeholder="Tempel token Fonnte di sini..."
+              class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-navy-800" required />
+            <p class="text-[11px] text-slate-400 mt-1">* Token disimpan aman di akun Anda dan tidak bisa dilihat pedagang lain.</p>
+          </div>
+          <button type="submit" class="w-full bg-navy-800 hover:bg-navy-700 text-white font-bold text-sm py-2.5 rounded-xl transition">
+            Simpan Token WA
+          </button>
+        </form>
+      </div>
+    </section>
+
   </main>
 
   <script>
@@ -366,9 +390,9 @@ Stok cepat habis! *Balas MAU + jumlah kg* sekarang untuk booking sebelum kedulua
 
       document.querySelectorAll('.tab-btn').forEach(btn => {
         if (btn.dataset.tab === tabName) {
-          btn.className = 'tab-btn bg-navy-800 text-white text-xs font-bold py-2.5 rounded-xl transition';
+          btn.className = 'tab-btn bg-navy-800 text-white text-[11px] font-bold py-2.5 rounded-xl transition';
         } else {
-          btn.className = 'tab-btn text-slate-600 text-xs font-bold py-2.5 rounded-xl transition';
+          btn.className = 'tab-btn text-slate-600 text-[11px] font-bold py-2.5 rounded-xl transition';
         }
       });
     }
@@ -451,12 +475,16 @@ Stok cepat habis! *Balas MAU + jumlah kg* sekarang untuk booking sebelum kedulua
     // Sinkronisasi data dari Supabase (jika login)
     async function loadCloudData() {
       if (!sbClient || !currentUser) return;
-      const [{ data: rData }, { data: bData }] = await Promise.all([
+      const [{ data: rData }, { data: bData }, { data: sData }] = await Promise.all([
         sbClient.from('resellers').select('*').order('created_at', { ascending: false }),
-        sbClient.from('broadcasts').select('*').order('created_at', { ascending: false })
+        sbClient.from('broadcasts').select('*').order('created_at', { ascending: false }),
+        sbClient.from('user_settings').select('wa_gateway_token').eq('owner_id', currentUser.id).maybeSingle()
       ]);
       cachedResellers = rData || [];
       cachedBroadcasts = bData || [];
+      if (sData?.wa_gateway_token) {
+        document.getElementById('waTokenInput').value = sData.wa_gateway_token;
+      }
       renderAll();
     }
 
@@ -678,6 +706,28 @@ Stok cepat habis! *Balas MAU + jumlah kg* sekarang untuk booking sebelum kedulua
       e.target.reset();
       showToast(`${nama} ditambahkan ke daftar ${kategori}.`);
       renderAll();
+    });
+
+    document.getElementById('settingsForm').addEventListener('submit', async e => {
+      e.preventDefault();
+      const token = document.getElementById('waTokenInput').value.trim();
+      if (!token) return showToast('Token Fonnte tidak boleh kosong.', 'error');
+
+      if (!isDemoMode) {
+        if (!currentUser) {
+          document.getElementById('authModal').classList.remove('hidden');
+          return showToast('Silakan masuk akun pedagang terlebih dahulu.', 'error');
+        }
+        const { error } = await sbClient.from('user_settings').upsert({
+          owner_id: currentUser.id,
+          wa_gateway_token: token,
+          updated_at: new Date().toISOString()
+        });
+        if (error) return showToast(error.message, 'error');
+      } else {
+        localStorage.setItem('sis_wa_token_demo', token);
+      }
+      showToast('Token WhatsApp Fonnte berhasil disimpan!');
     });
 
     document.getElementById('csvFileInput').addEventListener('change', async e => {
