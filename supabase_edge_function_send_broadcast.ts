@@ -1,7 +1,7 @@
 // ============================================================================
 // SUPABASE EDGE FUNCTION: send-broadcast
 // Dipanggil setiap menit oleh pg_cron untuk mengirim siaran WhatsApp terjadwal
-// dengan personalisasi [Nama] dan jeda aman anti-spam.
+// dengan personalisasi [Nama], lampiran foto (foto_url), & jeda aman anti-spam.
 // ============================================================================
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
@@ -39,6 +39,32 @@ Deno.serve(async () => {
   const results = [];
 
   for (const b of dueBroadcasts) {
+    // 1b. Ambil Token Fonnte milik pedagang (pemilik siaran) dari tabel user_settings
+    //     Jika belum diisi, fallback ke secret global WA_GATEWAY_TOKEN
+    const { data: userSetting } = await supabase
+      .from("user_settings")
+      .select("wa_gateway_token")
+      .eq("owner_id", b.owner_id)
+      .maybeSingle();
+
+    const activeToken = (userSetting?.wa_gateway_token || WA_GATEWAY_TOKEN || "").trim();
+    if (!activeToken) {
+      await supabase
+        .from("broadcasts")
+        .update({
+          status: "failed",
+          error_log: "Token WA Fonnte belum diatur di menu Pengaturan WA.",
+        })
+        .eq("id", b.id);
+      results.push({
+        broadcast_id: b.id,
+        status: "failed",
+        sent_count: 0,
+        errors: ["Token WA Fonnte belum diatur."],
+      });
+      continue;
+    }
+
     // 2. Ambil daftar reseller aktif sesuai segmen
     let query = supabase
       .from("resellers")
@@ -61,27 +87,43 @@ Deno.serve(async () => {
     }
 
     let sentCount = 0;
+    const errorReasons: string[] = [];
 
     // 3. Kirim pesan satu per satu dengan personalisasi nama & jeda acak
     for (const r of resellers) {
       const personalizedMessage = b.isi_pesan.replaceAll("[Nama]", r.nama);
+      const payload: Record<string, string> = {
+        target: r.no_wa,
+        message: personalizedMessage,
+      };
+      // Jika pedagang melampirkan foto hasil tangkapan, kirim sebagai gambar + caption
+      if (b.foto_url) {
+        payload.url = b.foto_url;
+      }
 
       try {
         const resp = await fetch(WA_GATEWAY_URL, {
           method: "POST",
           headers: {
-            "Authorization": WA_GATEWAY_TOKEN,
+            "Authorization": activeToken,
             "Content-Type": "application/json",
           },
-          body: JSON.stringify({
-            target: r.no_wa,
-            message: personalizedMessage,
-          }),
+          body: JSON.stringify(payload),
         });
 
-        if (resp.ok) sentCount++;
+        const respJson = await resp.json().catch(() => null);
+        console.log(`Respons Fonnte untuk ${r.no_wa}:`, respJson);
+
+        // Fonnte mengembalikan HTTP 200 meski gagal; pastikan respJson.status === true
+        if (resp.ok && (!respJson || respJson.status !== false)) {
+          sentCount++;
+        } else {
+          const reason = respJson?.reason || respJson?.detail || `HTTP ${resp.status}`;
+          errorReasons.push(`${r.no_wa}: ${reason}`);
+        }
       } catch (err) {
         console.error(`Gagal kirim ke ${r.no_wa}:`, err);
+        errorReasons.push(`${r.no_wa}: ${String(err)}`);
       }
 
       // Jeda aman antar pengiriman (5–10 detik)
@@ -95,11 +137,16 @@ Deno.serve(async () => {
       .update({
         status: finalStatus,
         sent_count: sentCount,
-        error_log: sentCount === 0 ? "Semua pengiriman ke gateway WA gagal." : null,
+        error_log: errorReasons.length > 0 ? errorReasons.join(" | ") : null,
       })
       .eq("id", b.id);
 
-    results.push({ broadcast_id: b.id, status: finalStatus, sent_count: sentCount });
+    results.push({
+      broadcast_id: b.id,
+      status: finalStatus,
+      sent_count: sentCount,
+      errors: errorReasons,
+    });
   }
 
   return new Response(JSON.stringify({ processed: results }), {
