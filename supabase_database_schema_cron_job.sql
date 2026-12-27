@@ -24,12 +24,23 @@ create table if not exists public.broadcasts (
   owner_id uuid references auth.users(id) on delete cascade,
   judul_tangkapan text not null,
   isi_pesan text not null, -- Mendukung placeholder [Nama] untuk personalisasi anti-spam
+  foto_url text, -- URL publik foto hasil tangkapan di Supabase Storage (bucket: fish-photos)
   target_kategori text not null default 'Semua' check (target_kategori in ('Semua', 'Besar', 'Warung', 'Eceran')),
   jadwal_kirim timestamptz not null,
   status text not null default 'scheduled' check (status in ('scheduled', 'sent', 'failed', 'cancelled')),
   sent_count integer not null default 0,
   error_log text,
   created_at timestamptz not null default now()
+);
+
+-- Tambahkan kolom foto_url jika tabel broadcasts sudah ada sebelumnya
+alter table public.broadcasts add column if not exists foto_url text;
+
+-- 3b. Tabel Pengaturan WhatsApp Gateway per Pedagang (Multi-Tenant / SaaS)
+create table if not exists public.user_settings (
+  owner_id uuid primary key references auth.users(id) on delete cascade,
+  wa_gateway_token text not null default '',
+  updated_at timestamptz not null default now()
 );
 
 -- 4. Index agar pengecekan Cron setiap menit sangat cepat
@@ -43,6 +54,7 @@ create index if not exists idx_resellers_kategori
 -- 5. Row Level Security (RLS) - Setiap pedagang hanya melihat datanya sendiri
 alter table public.resellers enable row level security;
 alter table public.broadcasts enable row level security;
+alter table public.user_settings enable row level security;
 
 create policy "Owner can manage own resellers"
   on public.resellers for all
@@ -51,6 +63,12 @@ create policy "Owner can manage own resellers"
 
 create policy "Owner can manage own broadcasts"
   on public.broadcasts for all
+  using (auth.uid() = owner_id)
+  with check (auth.uid() = owner_id);
+
+create policy "Owner can manage own settings"
+  on public.user_settings for all
+  to authenticated
   using (auth.uid() = owner_id)
   with check (auth.uid() = owner_id);
 
