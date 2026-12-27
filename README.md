@@ -1,2 +1,2 @@
 # SiaranIkanSegar-FrontendDashboard.github.io
-Penjadwal Broadcast WA Pedagang
+Aplikasi Penjadwal Broadcast WhatsApp Otomatis untuk Pedagang Ikan & UMKM
